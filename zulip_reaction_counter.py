@@ -28,7 +28,8 @@ processed yourself.
 """
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument('zuliprc', help="zuliprc file to use to connect")
-    parser.add_argument('--narrow', default="streams:public", help='Select messages based on this narrow (search filter).  This value is split by spaces and then by the ":" symbol to send to the API.  You should include either "streams:" or "stream:" to force a search of all history, not only the history of the API user.  For searching based on search terms, you can use "search:TERM".  For zulip>9.0, you can include "has:reaction". (default "%(default)s)"')
+    parser.add_argument('--narrow', default="channels:public has:reaction", help='Select messages based on this narrow (search filter).  This value is split by spaces and then by the ":" symbol to send to the API.  You should include either "streams:" or "stream:" to force a search of all history, not only the history of the API user.  For searching based on search terms, you can use "search:TERM".  For zulip>9.0, you can include "has:reaction". (default "%(default)s)"')
+    parser.add_argument('--short', default=False, action='store_true', help="Shorter format (don't write sender and reactor (default %(default)s)")
     parser.add_argument('--chunk-size', default=1000, type=int, help="Chunk size for pagination (default %(default)s)")
     parser.add_argument('--no-header', action='store_true', help="Don't print a CSV header")
     parser.add_argument('--verbose', '-v', action='store_true', help="Be more verbose (on stderr)")
@@ -37,7 +38,10 @@ processed yourself.
     # Initial i/o setup
     client = zulip.Client(config_file="~/zuliprc")
     if not args.no_header:
-        print("#stream,sender,reactor,reaction,timestamp", file=sys.stdout)
+        if short:
+            print("#stream,reaction,timestamp", file=sys.stdout)
+        else:
+            print("#stream,sender,reactor,reaction,timestamp", file=sys.stdout)
     write = writer(sys.stdout, dialect='excel')
 
     # Cache stream info
@@ -78,7 +82,10 @@ processed yourself.
                 ruser = reaction['user_id']
                 rname = get_user_name(client, ruser)
 
-                write.writerow((stream_name, sname, rname, remoji, time))
+                if short:
+                    write.writerow((stream_name, remoji, time))
+                else:
+                    write.writerow((stream_name, sname, rname, remoji, time))
 
         print("Processed %d messages so far"%n_messages, file=sys.stderr)
 
