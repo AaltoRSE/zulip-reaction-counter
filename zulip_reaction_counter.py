@@ -36,18 +36,18 @@ processed yourself.
     args = parser.parse_args()
 
     # Initial i/o setup
-    client = zulip.Client(config_file="~/zuliprc")
+    client = zulip.Client(config_file=args.zuliprc)
     if not args.no_header:
-        if short:
-            print("#stream,reaction,timestamp", file=sys.stdout)
+        if args.short:
+            print("#stream,msgid,reaction,timestamp", file=sys.stdout)
         else:
-            print("#stream,sender,reactor,reaction,timestamp", file=sys.stdout)
+            print("#stream,msgid,sender,reactor,reaction,timestamp", file=sys.stdout)
     write = writer(sys.stdout, dialect='excel')
 
     # Cache stream info
     result = client.get_streams(
-        include_public=True,
-        include_subscribed=False,
+        #include_public=True,
+        #include_subscribed=True,
         )
     STREAMS = {x['stream_id']: x['name'] for x in result['streams']}
 
@@ -60,7 +60,7 @@ processed yourself.
         "include_anchor": True,
         #"narrow": [{"operator":"channels", "operand": "public"}],
         "narrow": [
-            {"operator":x.split(':')[0], "operand": x.split(':', 1)[1]}
+            {"operator":x.split(':')[0].lstrip('-'), "operand": x.split(':', 1)[1], "negated": x.startswith('-')}
             for x in args.narrow.split()],
         }
 
@@ -70,7 +70,7 @@ processed yourself.
         result = client.get_messages(request)
         if args.verbose:
             pprint(result, stream=sys.stderr)
-            print(len(result['messages']))
+            print(len(result['messages']), file=sys.stdout)
         n_messages += len(result['messages'])
         for message in reversed(result['messages']):
             sname = message['sender_full_name']
@@ -80,12 +80,15 @@ processed yourself.
             for reaction in message['reactions']:
                 remoji = reaction['emoji_name']
                 ruser = reaction['user_id']
-                rname = get_user_name(client, ruser)
+                try:
+                    rname = get_user_name(client, ruser)
+                except KeyError:
+                    continue
 
-                if short:
-                    write.writerow((stream_name, remoji, time))
+                if args.short:
+                    write.writerow((stream_name, message['id'], remoji, time))
                 else:
-                    write.writerow((stream_name, sname, rname, remoji, time))
+                    write.writerow((stream_name, message['id'], sname, rname, remoji, time))
 
         print("Processed %d messages so far"%n_messages, file=sys.stderr)
 
